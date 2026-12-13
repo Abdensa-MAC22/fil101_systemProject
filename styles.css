@@ -32,6 +32,10 @@
 
   --cream: #FBF6EC;
   --white: #FFFFFF;
+  /* Text that sits on brown/photo surfaces: stays light in every theme.
+     (--white is re-mapped to a dark surface in dark mode, so never use it for text.) */
+  --on-dark: #FFFFFF;
+  --on-dark-muted: rgba(255, 255, 255, .86);
   --bg: #F4EBDD;
   --sand-50: #FAF7F0;
   --sand-100: #E7D9C5;
@@ -541,14 +545,14 @@ body.is-landing .brand__divider {
   background: rgba(240, 213, 138, .55);
 }
 body.is-landing .brand__tagline {
-  display: block; color: var(--white); font-size: .78rem; line-height: 1.25;
+  display: block; color: var(--on-dark); font-size: .78rem; line-height: 1.25;
   max-width: 26ch; opacity: .92; font-weight: 400;
 }
 body.is-landing .landing-nav { display: none; }
 body.is-landing .topnav { display: none; }
 body.is-landing .landing-menu-btn {
   display: inline-grid; place-items: center; justify-self: end;
-  min-width: 44px; min-height: 44px; color: var(--white);
+  min-width: 44px; min-height: 44px; color: var(--on-dark);
   border: 1px solid rgba(255, 255, 255, .32); border-radius: var(--r-pill);
 }
 body.is-landing .landing-menu-btn:hover { background: rgba(255, 255, 255, .12); }
@@ -574,12 +578,12 @@ body.is-landing .landing-menu-btn:hover { background: rgba(255, 255, 255, .12); 
 
 .landing-nav__link {
   position: relative; display: inline-flex; align-items: center; min-height: 44px;
-  padding: 0 2px; color: var(--white); text-decoration: none;
+  padding: 0 2px; color: var(--on-dark); text-decoration: none;
   font-size: var(--fs-sm); font-weight: 500; letter-spacing: .01em; white-space: nowrap;
 }
 .landing-nav__link:hover,
 .landing-nav__link.is-active,
-.landing-nav__link[aria-current] { color: var(--white); }
+.landing-nav__link[aria-current] { color: var(--on-dark); }
 .landing-nav__link::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 2px;
   background: var(--gold); border-radius: 2px;
@@ -590,13 +594,13 @@ body.is-landing .landing-menu-btn:hover { background: rgba(255, 255, 255, .12); 
 .landing-nav__link[aria-current]::after { transform: scaleX(1); }
 
 .btn--landing-outline {
-  background: transparent; color: var(--white);
+  background: transparent; color: var(--on-dark);
   border: 1.5px solid rgba(255, 255, 255, .85);
   min-height: 44px; padding: 0 var(--sp-4);
   transition: background .18s ease, border-color .18s ease, transform .18s ease;
 }
 .btn--landing-outline:hover {
-  background: rgba(255, 255, 255, .12); border-color: var(--white); color: var(--white);
+  background: rgba(255, 255, 255, .12); border-color: var(--on-dark); color: var(--on-dark);
   transform: translateY(-2px);
 }
 .btn--landing-gold {
@@ -609,7 +613,7 @@ body.is-landing .landing-menu-btn:hover { background: rgba(255, 255, 255, .12); 
   transform: translateY(-2px);
 }
 .landing-user-name {
-  color: var(--white); font-size: var(--fs-sm); font-weight: 600;
+  color: var(--on-dark); font-size: var(--fs-sm); font-weight: 600;
   margin-right: var(--sp-1); white-space: nowrap;
   max-width: 18ch; overflow: hidden; text-overflow: ellipsis;
 }
@@ -621,7 +625,7 @@ body.is-landing .landing-drawer {
   background: rgba(46, 26, 16, .98);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  color: var(--white);
+  color: var(--on-dark);
   padding: var(--sp-4) var(--gutter) var(--sp-6);
   overflow-y: auto;
 }
@@ -634,7 +638,7 @@ body.is-landing .landing-drawer {
 .brand__logo--drawer { height: 38px; width: auto; }
 .landing-drawer__close {
   min-width: 44px; min-height: 44px; border-radius: var(--r-pill);
-  border: 1px solid rgba(255, 255, 255, .32); color: var(--white);
+  border: 1px solid rgba(255, 255, 255, .32); color: var(--on-dark);
 }
 .landing-drawer__nav {
   display: flex; flex-direction: column; margin-top: var(--sp-5);
@@ -642,7 +646,7 @@ body.is-landing .landing-drawer {
 .landing-drawer__link {
   display: flex; align-items: center; min-height: 52px; padding: var(--sp-2) 0;
   font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500;
-  color: var(--white); text-decoration: none;
+  color: var(--on-dark); text-decoration: none;
   border-bottom: 1px solid rgba(240, 213, 138, .16);
 }
 .landing-drawer__link:hover,
