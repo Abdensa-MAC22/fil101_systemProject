@@ -2203,6 +2203,9 @@ a.summary-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md)
    Dark mode component refinements
    ========================================================================= */
 [data-theme="dark"] a:hover { color: var(--gold-300); }
+/* Plain inline links (no class) inherit brown-700 from the base rule, which is near-black in dark mode */
+[data-theme="dark"] a:not([class]) { color: var(--gold-300); }
+[data-theme="dark"] a:not([class]):hover { color: var(--ink); }
 [data-theme="dark"] .link-arrow { color: var(--gold-300); }
 [data-theme="dark"] .btn--primary { background: var(--brown-700); color: var(--ink); border-color: rgba(236, 205, 132, .25); }
 [data-theme="dark"] .btn--primary:hover { background: var(--brown-brand); color: var(--ink); }
