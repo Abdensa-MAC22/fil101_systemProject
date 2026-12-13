@@ -202,7 +202,7 @@
     const existingAuth = route.access === 'guest' ? $('.auth-split', main) : null;
     if (existingAuth && typeof existingAuth._setAuthMode === 'function') {
       existingAuth._setAuthMode(path === '/register' ? 'register' : 'login');
-      document.title = `${route.title} · LAYAG`;
+      document.title = `${route.title} · Layag Project MSU`;
       recordSectionVisit(path);
       return;
     }
@@ -211,7 +211,7 @@
     view.className = 'view';
     main.replaceChildren(view);
     route.view(view, user);
-    document.title = `${route.title} · LAYAG`;
+    document.title = `${route.title} · Layag Project MSU`;
     recordSectionVisit(path);
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
