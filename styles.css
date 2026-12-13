@@ -2274,6 +2274,11 @@ a.summary-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md)
 [data-theme="dark"] .stat__num { color: var(--gold-300); }
 [data-theme="dark"] .word-day { background: var(--weave), #1c1511; border: 1px solid var(--line); color: var(--ink); }
 [data-theme="dark"] .word-day__word { color: var(--ink); }
+/* --beige-soft / --offwhite become dark surfaces in dark mode, so the card's secondary text vanished */
+[data-theme="dark"] .word-day__pos,
+[data-theme="dark"] .word-day__usage { color: var(--ink-2); }
+[data-theme="dark"] .word-day .trans dd { color: var(--ink); }
+[data-theme="dark"] .word-day .trans > div { background: rgba(237, 228, 216, .05); }
 [data-theme="dark"] .tag--gold { color: var(--gold-300); }
 [data-theme="dark"] .badge--admin { color: var(--gold-300); }
 [data-theme="dark"] .card--word .word { color: var(--gold-300); }
