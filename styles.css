@@ -1327,6 +1327,35 @@ body.vocab-open { overflow: hidden; }
   .vocab-overlay__scroll { padding-top: 76px; }
 }
 [data-theme="dark"] .wika-alpha__btn { color: var(--gold-300); }
+[data-theme="dark"] .wika-alpha__btn:hover { color: var(--ink); }
+
+/* Wika word cards: warm night card instead of the light parchment */
+[data-theme="dark"] .wika-card {
+  background: linear-gradient(180deg, #2a201a 0%, #1e1713 100%);
+  border-color: rgba(212, 164, 72, .32);
+  color: var(--ink);
+}
+[data-theme="dark"] .wika-card:hover,
+[data-theme="dark"] .wika-card:focus-visible {
+  border-color: var(--gold-500);
+  box-shadow: 0 18px 38px rgba(0, 0, 0, .5), 0 0 26px rgba(212, 164, 72, .14);
+}
+[data-theme="dark"] .wika-card__word { color: var(--ink); }
+[data-theme="dark"] .wika-card__pos {
+  background: rgba(212, 164, 72, .16);
+  border-color: rgba(212, 164, 72, .45);
+  color: var(--gold-300);
+  box-shadow: none;
+}
+[data-theme="dark"] .wika-card__fil { background: #3a2a20; color: var(--ink); }
+[data-theme="dark"] .wika-card__en { background: #2e2119; color: var(--ink); }
+[data-theme="dark"] .wika-card__cat { color: var(--gold-300); }
+
+/* Word reveal overlay: translation boxes were light parchment */
+[data-theme="dark"] .vocab-trans__box--fil { background: #2e2119; }
+[data-theme="dark"] .vocab-trans__box--en { background: #261c16; }
+[data-theme="dark"] .vocab-trans__box span { color: var(--gold-300); }
+[data-theme="dark"] .vocab-trans__box strong { color: var(--ink); }
 
 /* ---------- Kultura: light cards and image-led detail reveal ---------- */
 .kultura-grid { display: grid; gap: var(--sp-4); grid-template-columns: 1fr; }
