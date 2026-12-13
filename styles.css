@@ -2202,7 +2202,8 @@ a.summary-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md)
 /* =========================================================================
    Dark mode component refinements
    ========================================================================= */
-[data-theme="dark"] a:hover { color: var(--gold-300); }
+/* Skip .btn links: every button variant sets its own hover color, and gold text on a gold button vanished */
+[data-theme="dark"] a:not(.btn):hover { color: var(--gold-300); }
 /* Plain inline links (no class) inherit brown-700 from the base rule, which is near-black in dark mode */
 [data-theme="dark"] a:not([class]) { color: var(--gold-300); }
 [data-theme="dark"] a:not([class]):hover { color: var(--ink); }
