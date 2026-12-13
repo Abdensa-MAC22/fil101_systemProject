@@ -1397,6 +1397,22 @@ body.vocab-open { overflow: hidden; }
 }
 .kultura-card__sub { color: var(--brown-700); font-size: var(--fs-sm); margin-top: 6px; }
 
+/* Kultura gallery cards: warm night card instead of the light parchment */
+[data-theme="dark"] .kultura-card {
+  background: linear-gradient(180deg, #2a201a 0%, #1e1713 100%);
+  border-color: rgba(212, 164, 72, .32);
+  color: var(--ink);
+}
+[data-theme="dark"] .kultura-card:hover,
+[data-theme="dark"] .kultura-card:focus-visible {
+  border-color: var(--gold-500);
+  box-shadow: 0 18px 38px rgba(0, 0, 0, .5), 0 0 26px rgba(212, 164, 72, .14);
+}
+[data-theme="dark"] .kultura-card__art { background: #33261e; }
+[data-theme="dark"] .kultura-card__cat { color: var(--gold-300); }
+[data-theme="dark"] .kultura-card__name { color: var(--ink); }
+[data-theme="dark"] .kultura-card__sub { color: var(--ink-2); }
+
 .culture-hero { padding-top: 92px; }
 .culture-hero__media {
   width: 100%; max-width: 720px; height: min(56svh, 520px);
