@@ -1924,6 +1924,12 @@ body.is-auth .main { padding: 0; }
 .timeline__title { font-size: var(--fs-md); margin: 0 0 var(--sp-1); }
 .timeline__empty { list-style: none; }
 
+/* History in dark mode: brown-700 turns into a near-black brown, so lift these to gold */
+[data-theme="dark"] .history-group__title { color: var(--gold-300); }
+[data-theme="dark"] .entry summary::after { color: var(--gold-300); }
+[data-theme="dark"] .timeline__date { color: var(--gold-300); }
+[data-theme="dark"] .timeline__dot { box-shadow: 0 0 0 2px var(--gold-500); }
+
 /* Kasaysayan — centred horizontal timeline with scroll-driven sizing */
 .view .timeline-wrap { position: static; margin-bottom: var(--sp-6); }
 .timeline-head { flex-direction: column; align-items: center; text-align: center; }
