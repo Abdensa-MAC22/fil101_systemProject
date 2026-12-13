@@ -1,10 +1,10 @@
 /* =========================================================================
-   SKAMI — Storage layer (localStorage persistence + seeding)
+   LAYAG — Storage layer (localStorage persistence + seeding)
    ========================================================================= */
 (function (S) {
   'use strict';
 
-  const PREFIX = 'skami_';
+  const PREFIX = 'layag_';
   const KEYS = {
     version: 'version',
     users: 'users',
@@ -26,7 +26,7 @@
       const raw = localStorage.getItem(PREFIX + key);
       return raw == null ? fallback : JSON.parse(raw);
     } catch (e) {
-      console.warn('SKAMI: could not read', key, e);
+      console.warn('LAYAG: could not read', key, e);
       return fallback;
     }
   }
@@ -74,8 +74,38 @@
   }
 
   /* ---------- Analytics ---------- */
+  const DAY_MS = 864e5;
+  const dayKey = value => new Date(value).toISOString().slice(0, 10);
+
   function analytics() {
-    return read(KEYS.analytics, { logins: [], visits: {} });
+    const a = read(KEYS.analytics, { logins: [], visits: {} });
+    a.dailyVisits = a.dailyVisits || {};
+    ensureDailyVisits(a);
+    return a;
+  }
+
+  // Older demo data only has lifetime visit totals. Spread those totals over
+  // the last 14 days (weighted by login activity) so the daily chart is useful.
+  function ensureDailyVisits(a) {
+    a.dailyVisits = a.dailyVisits || {};
+    if (Object.keys(a.dailyVisits).length || !Object.keys(a.visits || {}).length) return;
+    const now = Date.now();
+    const keys = [];
+    const weights = [];
+    for (let i = 13; i >= 0; i--) {
+      const key = dayKey(now - i * DAY_MS);
+      keys.push(key);
+      weights.push(1 + (a.logins || []).filter(l => dayKey(l.at) === key).length * 2);
+    }
+    const totalWeight = weights.reduce((s, w) => s + w, 0);
+    keys.forEach((key, i) => {
+      const row = {};
+      Object.entries(a.visits).forEach(([section, n]) => {
+        row[section] = { admin: 0, visitor: Math.round(n * weights[i] / totalWeight) };
+      });
+      a.dailyVisits[key] = row;
+    });
+    try { write(KEYS.analytics, a); } catch (e) { /* best-effort */ }
   }
 
   function recordLogin(userId) {
@@ -85,9 +115,16 @@
     try { write(KEYS.analytics, a); } catch (e) { /* analytics is best-effort */ }
   }
 
-  function recordVisit(section) {
+  function recordVisit(section, kind) {
     const a = analytics();
+    ensureDailyVisits(a);
     a.visits[section] = (a.visits[section] || 0) + 1;
+    const key = dayKey(Date.now());
+    a.dailyVisits[key] = a.dailyVisits[key] || {};
+    let row = a.dailyVisits[key][section] || { admin: 0, visitor: 0 };
+    if (typeof row === 'number') row = { admin: 0, visitor: row };
+    row[kind === 'admin' ? 'admin' : 'visitor'] = (row[kind === 'admin' ? 'admin' : 'visitor'] || 0) + 1;
+    a.dailyVisits[key][section] = row;
     try { write(KEYS.analytics, a); } catch (e) { /* best-effort */ }
   }
 
@@ -99,7 +136,7 @@
       id: pre + '_seed' + (i + 1),
       createdAt: new Date(now - i * 1000).toISOString(),
       updatedAt: new Date(now - i * 1000).toISOString(),
-      source: x.source || 'SKAMI seed data — verify with local Maranao sources'
+      source: x.source || 'LAYAG seed data — verify with Sama Dilaut community sources'
     }, x));
 
     write(KEYS.vocab, stamp(S.SEED.vocab, 'voc'));
@@ -124,14 +161,14 @@
     // One sample contribution so the review queue isn't empty on first run.
     write(KEYS.contributions, [{
       id: 'con_seed1', userId: 'usr_seed2', type: 'vocabulary', status: 'Pending',
-      title: 'Kalawag', category: 'Food',
-      payload: { filipino: 'luyang-dilaw', english: 'turmeric', pos: 'Noun',
-        meaning: 'Spice used to color kiyuning (yellow rice).', usage: 'Submitted as a sample — needs verification.' },
-      source: 'Demo submission — please verify with a Maranao speaker.',
+      title: 'Lepa', category: 'Objects & Tools',
+      payload: { filipino: 'tradisyonal na bangkang-bahay', english: 'traditional houseboat', pos: 'Noun',
+        meaning: 'Traditional Sama Dilaut houseboat used for living and sailing across the sea.', usage: 'Submitted as a sample — needs verification.' },
+      source: 'Demo submission — please verify with a Sinama speaker.',
       image: '', createdAt: new Date(now - 3600e3).toISOString(), updatedAt: new Date(now - 3600e3).toISOString()
     }]);
 
-    write(KEYS.analytics, { logins: [], visits: {} });
+    write(KEYS.analytics, { logins: [], visits: {}, dailyVisits: {} });
     remove(KEYS.session);
     write(KEYS.version, S.SEED_VERSION);
   }
@@ -166,4 +203,4 @@
 
   S.Store = { KEYS, uid, read, write, remove, all, byId, insert, update, destroy,
     analytics, recordLogin, recordVisit, init, resetAll, getTheme, setTheme };
-})(window.SKAMI);
+})(window.LAYAG);
