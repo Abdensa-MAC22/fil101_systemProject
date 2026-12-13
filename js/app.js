@@ -2357,6 +2357,17 @@
     window.addEventListener('resize', () => {
       if (window.innerWidth >= 768 && landingDrawer && !landingDrawer.hidden) setLandingDrawer(false);
     });
+    // Follow the operating system's light/dark setting live, until the user picks a theme with the toggle.
+    if (window.matchMedia) {
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSystemChange = () => {
+        let saved = null;
+        try { saved = localStorage.getItem('layag_theme'); } catch (e) {}
+        if (!saved) applyTheme(Store.getTheme());
+      };
+      if (systemDark.addEventListener) systemDark.addEventListener('change', onSystemChange);
+      else if (systemDark.addListener) systemDark.addListener(onSystemChange);
+    }
     // Keep sessions and theme in sync across tabs (e.g. logout or theme switch in another tab).
     window.addEventListener('storage', e => {
       if (e.key === 'layag_theme') applyTheme(Store.getTheme());
