@@ -2329,6 +2329,11 @@ a.summary-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md)
 [data-theme="dark"] .timeline__dot { background: var(--gold-500); box-shadow: 0 0 0 2px var(--gold-500); }
 [data-theme="dark"] .mini-stats strong { color: var(--gold-300); }
 [data-theme="dark"] .summary-card__num { color: var(--ink); }
+/* Admin: icons and labels used brown-700 on sand-100, both near-black in dark mode */
+[data-theme="dark"] .summary-card__icon { background: var(--gold-100); color: var(--gold-300); }
+[data-theme="dark"] .meta dt { color: var(--gold-300); }
+[data-theme="dark"] .table-toggle summary { color: var(--gold-300); }
+[data-theme="dark"] .pager__btn:hover:not(:disabled) { color: var(--ink); }
 [data-theme="dark"] [data-tip]:hover::after,
 [data-theme="dark"] [data-tip]:focus-visible::after { background: #120e0b; color: var(--ink); border: 1px solid var(--line); }
 [data-theme="dark"] .hbars__bar,
