@@ -1,4 +1,4 @@
-# LAYAG — SAMA DILAUT Digital Heritage Discovery and Preservation System
+# LAYAG — SAMA DILAUT Digital Heritage Discovery and Preservation Systemcode
 
 LAYAG is a digital heritage discovery and preservation platform dedicated to documenting, exploring, and preserving the language, culture, traditions, stories, and maritime heritage of the Sama Dilaut people.
 
