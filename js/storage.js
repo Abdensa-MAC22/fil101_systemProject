@@ -1,84 +1,157 @@
 /* =========================================================================
-   LAYAG — Storage layer (localStorage persistence + seeding)
+   LAYAG — Storage layer
+   Shared data lives in Supabase. Everything is loaded into an in-memory
+   cache at startup so views can read synchronously; writes update the cache
+   immediately and are sent to Supabase in the background.
+   Analytics and theme stay in this browser's localStorage.
    ========================================================================= */
 (function (S) {
   'use strict';
 
   const PREFIX = 'layag_';
-  const KEYS = {
-    version: 'version',
-    users: 'users',
-    session: 'session',
-    vocab: 'vocab',
-    culture: 'culture',
-    history: 'history',
-    timeline: 'timeline',
-    contributions: 'contributions',
-    analytics: 'analytics'
+  const KEYS = { analytics: 'analytics' };
+
+  const TABLE = {
+    vocab: 'vocab', culture: 'culture', history: 'history', timeline: 'timeline',
+    contributions: 'contributions', users: 'profiles'
   };
+  const PRIVATE = ['contributions', 'users'];
+  const cache = { vocab: [], culture: [], history: [], timeline: [], contributions: [], users: [] };
+  let totalUsers = 0;
+  let db = null;
+
+  function client() {
+    if (!db) {
+      const cfg = S.CONFIG || {};
+      if (!window.supabase || !/^https:\/\//.test(cfg.supabaseUrl || '')) {
+        throw new Error('Supabase is not configured.');
+      }
+      db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    }
+    return db;
+  }
 
   function uid(prefix) {
     return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
 
+  /* ---------- Local (per-browser) storage ---------- */
   function read(key, fallback) {
     try {
       const raw = localStorage.getItem(PREFIX + key);
       return raw == null ? fallback : JSON.parse(raw);
     } catch (e) {
-      console.warn('LAYAG: could not read', key, e);
       return fallback;
     }
   }
 
-  /** Writes a value; throws a friendly Error when storage is full. */
   function write(key, value) {
     try {
       localStorage.setItem(PREFIX + key, JSON.stringify(value));
     } catch (e) {
-      const full = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014);
-      throw new Error(full
-        ? 'Browser storage is full. Try a smaller image or remove some entries.'
-        : 'Could not save data to browser storage.');
+      throw new Error('Could not save data to browser storage.');
     }
   }
 
-  function remove(key) { localStorage.removeItem(PREFIX + key); }
+  function remove(key) { try { localStorage.removeItem(PREFIX + key); } catch (e) { /* ignore */ } }
 
-  /* ---------- Generic collection helpers ---------- */
-  const COLLECTION_PREFIX = { vocab: 'voc', culture: 'cul', history: 'his', timeline: 'tl', contributions: 'con', users: 'usr' };
+  /* ---------- Row mapping ---------- */
+  function fromRow(name, row) {
+    const rec = Object.assign({}, row.data, { id: row.id });
+    if (name === 'users') { rec.role = row.role; rec.status = row.status; }
+    if (name === 'contributions') { rec.userId = row.user_id; rec.status = row.status; }
+    return rec;
+  }
 
-  function all(name) { return read(name, []); }
-  function byId(name, id) { return all(name).find(x => x.id === id) || null; }
+  function toRow(name, rec) {
+    const { id, ...data } = rec;
+    if (name === 'users') {
+      const { role, status, ...rest } = data;
+      return { id, role, status, data: rest };
+    }
+    if (name === 'contributions') {
+      const { userId, status, ...rest } = data;
+      return { id, user_id: userId, status, data: rest, created_at: rec.createdAt };
+    }
+    return { id, data, created_at: rec.createdAt };
+  }
+
+  /* ---------- Loading ---------- */
+  async function loadAll() {
+    const c = client();
+    const { data: auth } = await c.auth.getSession();
+    const names = Object.keys(TABLE).filter(n => (auth && auth.session) || !PRIVATE.includes(n));
+    if (!(auth && auth.session)) clearPrivate();
+    const results = await Promise.all(names.map(n =>
+      c.from(TABLE[n]).select('*').order('created_at', { ascending: false })));
+    results.forEach((res, i) => {
+      if (res.error) throw new Error(res.error.message);
+      cache[names[i]] = res.data.map(row => fromRow(names[i], row));
+    });
+    const count = await c.rpc('user_count');
+    totalUsers = count.error ? cache.users.length : count.data;
+  }
+
+  function clearPrivate() { PRIVATE.forEach(n => { cache[n] = []; }); }
+
+  /* ---------- Background sync ---------- */
+  function reportSyncError(err) {
+    console.error('LAYAG: could not save to Supabase', err);
+    const msg = 'Could not save to the server: ' + ((err && err.message) || err) + '. Please reload and try again.';
+    if (S.UI && S.UI.toast) S.UI.toast(msg, 'error');
+  }
+
+  // Supabase queries run lazily when awaited, so chaining keeps writes in order
+  // (e.g. an insert always lands before a follow-up update of the same row).
+  let queue = Promise.resolve();
+  function sync(query) {
+    queue = queue
+      .then(() => query)
+      .then(res => { if (res && res.error) reportSyncError(res.error); }, reportSyncError);
+  }
+
+  function flush() { return queue; }
+
+  /* ---------- Collection helpers ---------- */
+  const COLLECTION_PREFIX = { vocab: 'voc', culture: 'cul', history: 'his', timeline: 'tl', contributions: 'con' };
+
+  function all(name) { return cache[name].slice(); }
+  function byId(name, id) { return cache[name].find(x => x.id === id) || null; }
 
   function insert(name, item) {
-    const list = all(name);
     const now = new Date().toISOString();
     const rec = Object.assign({ id: uid(COLLECTION_PREFIX[name]), createdAt: now, updatedAt: now }, item);
-    list.unshift(rec);
-    write(name, list);
+    cache[name].unshift(rec);
+    sync(client().from(TABLE[name]).insert(toRow(name, rec)));
     return rec;
   }
 
   function update(name, id, patch) {
-    const list = all(name);
+    const list = cache[name];
     const i = list.findIndex(x => x.id === id);
     if (i < 0) throw new Error('Record not found.');
     list[i] = Object.assign({}, list[i], patch, { id, updatedAt: new Date().toISOString() });
-    write(name, list);
+    const row = toRow(name, list[i]);
+    delete row.created_at;
+    sync(client().from(TABLE[name]).update(row).eq('id', id));
     return list[i];
   }
 
   function destroy(name, id) {
-    write(name, all(name).filter(x => x.id !== id));
+    cache[name] = cache[name].filter(x => x.id !== id);
+    sync(client().from(TABLE[name]).delete().eq('id', id));
   }
 
-  /* ---------- Analytics ---------- */
+  function userCount() { return Math.max(totalUsers, cache.users.length); }
+
+  /* ---------- Analytics (per browser) ---------- */
   const DAY_MS = 864e5;
   const dayKey = value => new Date(value).toISOString().slice(0, 10);
 
   function analytics() {
     const a = read(KEYS.analytics, { logins: [], visits: {} });
+    a.logins = a.logins || [];
+    a.visits = a.visits || {};
     a.dailyVisits = a.dailyVisits || {};
     ensureDailyVisits(a);
     return a;
@@ -117,7 +190,6 @@
 
   function recordVisit(section, kind) {
     const a = analytics();
-    ensureDailyVisits(a);
     a.visits[section] = (a.visits[section] || 0) + 1;
     const key = dayKey(Date.now());
     a.dailyVisits[key] = a.dailyVisits[key] || {};
@@ -128,60 +200,11 @@
     try { write(KEYS.analytics, a); } catch (e) { /* best-effort */ }
   }
 
-  /* ---------- Seeding ---------- */
-  async function seed() {
-    const now = Date.now();
-    // Stagger timestamps so seed order is stable when sorted by createdAt.
-    const stamp = (list, pre) => list.map((x, i) => Object.assign({
-      id: pre + '_seed' + (i + 1),
-      createdAt: new Date(now - i * 1000).toISOString(),
-      updatedAt: new Date(now - i * 1000).toISOString(),
-      source: x.source || 'LAYAG seed data — verify with Sama Dilaut community sources'
-    }, x));
-
-    write(KEYS.vocab, stamp(S.SEED.vocab, 'voc'));
-    write(KEYS.culture, stamp(S.SEED.culture, 'cul'));
-    write(KEYS.history, stamp(S.SEED.history, 'his'));
-    write(KEYS.timeline, stamp(S.SEED.timeline, 'tl'));
-
-    const users = [];
-    for (let i = 0; i < S.SEED.users.length; i++) {
-      const u = S.SEED.users[i];
-      const salt = S.Auth.makeSalt();
-      users.push({
-        id: 'usr_seed' + (i + 1),
-        name: u.name, email: u.email, role: u.role, status: 'active',
-        bio: u.bio, affiliation: u.affiliation,
-        salt, passwordHash: await S.Auth.hash(u.password, salt),
-        createdAt: new Date(now - i * 1000).toISOString()
-      });
-    }
-    write(KEYS.users, users);
-
-    // One sample contribution so the review queue isn't empty on first run.
-    write(KEYS.contributions, [{
-      id: 'con_seed1', userId: 'usr_seed2', type: 'vocabulary', status: 'Pending',
-      title: 'Lepa', category: 'Objects & Tools',
-      payload: { filipino: 'tradisyonal na bangkang-bahay', english: 'traditional houseboat', pos: 'Noun',
-        meaning: 'Traditional Sama Dilaut houseboat used for living and sailing across the sea.', usage: 'Submitted as a sample — needs verification.' },
-      source: 'Demo submission — please verify with a Sinama speaker.',
-      image: '', createdAt: new Date(now - 3600e3).toISOString(), updatedAt: new Date(now - 3600e3).toISOString()
-    }]);
-
-    write(KEYS.analytics, { logins: [], visits: {}, dailyVisits: {} });
-    remove(KEYS.session);
-    write(KEYS.version, S.SEED_VERSION);
-  }
-
+  /* ---------- Startup ---------- */
   async function init() {
-    if (read(KEYS.version, null) !== S.SEED_VERSION || !read(KEYS.users, null)) {
-      await seed();
-    }
-  }
-
-  async function resetAll() {
-    Object.values(KEYS).forEach(remove);
-    await seed();
+    client();
+    await S.Auth.restore();
+    await loadAll();
   }
 
   /* ---------- Theme preference ---------- */
@@ -201,6 +224,6 @@
     return next;
   }
 
-  S.Store = { KEYS, uid, read, write, remove, all, byId, insert, update, destroy,
-    analytics, recordLogin, recordVisit, init, resetAll, getTheme, setTheme };
+  S.Store = { KEYS, uid, read, write, remove, client, loadAll, clearPrivate, flush, all, byId, insert, update, destroy,
+    userCount, analytics, recordLogin, recordVisit, init, getTheme, setTheme };
 })(window.LAYAG);

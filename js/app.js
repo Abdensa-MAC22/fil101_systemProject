@@ -286,7 +286,7 @@
           <div class="avatar-picker__preview" id="avatar-preview">${avatarMarkup(user, 'avatar avatar--lg')}</div>
           <div class="field"><label for="avatar-file">Choose an image</label>
             <input id="avatar-file" type="file" accept="image/*"></div>
-          <p class="muted">JPG, PNG, WebP or GIF up to 5 MB. The image is resized and stored in this browser.</p>
+          <p class="muted">JPG, PNG, WebP or GIF up to 5 MB. The image is resized and saved to your account.</p>
           ${user.avatar ? '<button type="button" class="btn btn--ghost btn--small" data-remove-avatar>Remove current picture</button>' : ''}
         </div>`,
       footer: `<button type="button" class="btn btn--ghost" data-close>Cancel</button>
@@ -672,7 +672,7 @@
       vocab: vocab.length,
       culture: Store.all('culture').length,
       history: Store.all('history').length + Store.all('timeline').length,
-      users: Store.all('users').length
+      users: Store.userCount()
     };
     const heroActions = user
       ? `<a class="btn btn--gold btn--lg" href="#${homeFor(user)}">Go to my ${user.role === 'admin' ? 'dashboard' : 'workspace'}</a>`
@@ -1776,7 +1776,7 @@
 
     bindAvatarButtons(root, user);
 
-    $('#p-form', root).addEventListener('submit', e => {
+    $('#p-form', root).addEventListener('submit', async e => {
       e.preventDefault();
       try {
         const d = readFields(e.target, [{ name: 'name', required: true }, { name: 'email', required: true }, { name: 'affiliation' }, { name: 'bio' }]);
@@ -1784,6 +1784,10 @@
         if (!Auth.EMAIL_RE.test(d.email)) throw new Error('Please enter a valid email address.');
         const other = Auth.findByEmail(d.email);
         if (other && other.id !== user.id) throw new Error('That email is already used by another account.');
+        if (d.email !== String(user.email || '').toLowerCase() && !(await Auth.changeEmail(d.email))) {
+          d.email = user.email;
+          toast('Check your inbox to confirm the new email address.', 'info');
+        }
         Store.update('users', user.id, d);
         toast('Profile updated.', 'success');
         render();
@@ -2186,8 +2190,7 @@
   function viewAdminUsers(root, admin) {
     let q = '';
     root.innerHTML = `
-      ${pageHeader('Administrator', 'User Management', 'Registered accounts, roles and access. Passwords are never displayed.',
-        '<button type="button" class="btn btn--ghost btn--danger-text" id="reset-btn">Reset demo data</button>')}
+      ${pageHeader('Administrator', 'User Management', 'Registered accounts, roles and access. Passwords are never displayed.')}
       ${filterBar(searchControl('u-q', 'Search users', '', 'Search by name or email…'))}
       <div class="table-wrap" id="u-table"></div>`;
 
@@ -2239,13 +2242,6 @@
         }
         return;
       }
-      if (e.target.closest('#reset-btn')) {
-        if (await confirmDialog({ title: 'Reset all demo data?', message: 'All content, accounts, contributions and analytics in this browser will be replaced with the original seed data. You will be logged out.', confirmText: 'Reset everything', danger: true })) {
-          await Store.resetAll();
-          toast('Demo data has been reset.', 'success');
-          go('/login');
-        }
-      }
     });
     draw();
   }
@@ -2281,10 +2277,12 @@
         applyTheme(Store.setTheme(next));
       });
     }
+    $('#main').innerHTML = `<div class="container section">${emptyState('Loading LAYAG…', 'Connecting to the archive.')}</div>`;
     try {
       await Store.init();
     } catch (e) {
-      $('#main').innerHTML = `<div class="container section">${emptyState('Storage unavailable', 'LAYAG needs browser localStorage. Please disable private mode or allow site data, then reload.')}</div>`;
+      console.error('LAYAG: startup failed', e);
+      $('#main').innerHTML = `<div class="container section">${emptyState('Could not connect to the archive', 'Please check your internet connection, then reload the page.')}</div>`;
       return;
     }
     const skipLink = $('.skip-link');
@@ -2378,7 +2376,6 @@
     // Keep sessions and theme in sync across tabs (e.g. logout or theme switch in another tab).
     window.addEventListener('storage', e => {
       if (e.key === 'layag_theme') applyTheme(Store.getTheme());
-      if (e.key === 'layag_session' || e.key === 'layag_users') render();
     });
     window.addEventListener('hashchange', render);
     render();
