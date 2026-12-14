@@ -1,48 +1,38 @@
 /* =========================================================================
-   LAYAG — Authentication & session management
-   NOTE: Client-side auth in localStorage is for demonstration only. It is
-   not secure against anyone with access to the browser's dev tools.
+   LAYAG — Authentication & session management (Supabase Auth)
    ========================================================================= */
 (function (S) {
   'use strict';
 
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  let sessionUserId = null;
 
-  function makeSalt() {
-    const bytes = new Uint8Array(12);
-    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(bytes)
-      : bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256); });
-    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-  }
+  const db = () => S.Store.client();
 
-  /** SHA-256 via Web Crypto when available; FNV-1a based fallback otherwise
-   *  (e.g. some browsers restrict crypto.subtle on file:// pages). */
-  async function hash(password, salt) {
-    const input = salt + ':' + password;
-    if (window.crypto && crypto.subtle && window.TextEncoder) {
-      try {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-        return 'sha256$' + Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
-      } catch (e) { /* fall through */ }
-    }
-    let h = 0x811c9dc5, out = '';
-    for (let round = 0; round < 4; round++) {
-      for (let i = 0; i < input.length; i++) {
-        h ^= input.charCodeAt(i) + round;
-        h = Math.imul(h, 0x01000193) >>> 0;
-      }
-      out += h.toString(16).padStart(8, '0');
-    }
-    return 'fnv$' + out;
-  }
-
-  async function verify(password, user) {
-    return (await hash(password, user.salt)) === user.passwordHash;
+  async function restore() {
+    const { data } = await db().auth.getSession();
+    sessionUserId = data && data.session ? data.session.user.id : null;
   }
 
   function findByEmail(email) {
     const e = String(email || '').trim().toLowerCase();
-    return S.Store.all('users').find(u => u.email.toLowerCase() === e) || null;
+    return S.Store.all('users').find(u => String(u.email || '').toLowerCase() === e) || null;
+  }
+
+  async function afterSignIn(authUser) {
+    sessionUserId = authUser.id;
+    await S.Store.loadAll();
+    const user = S.Store.byId('users', authUser.id);
+    if (!user) {
+      logout();
+      throw new Error('Your profile could not be loaded. Please try again.');
+    }
+    if (user.status === 'suspended') {
+      logout();
+      throw new Error('This account is suspended. Please contact an administrator.');
+    }
+    S.Store.recordLogin(user.id);
+    return S.Store.update('users', user.id, { lastLoginAt: new Date().toISOString() });
   }
 
   async function register({ name, email, password, confirm, affiliation }) {
@@ -52,52 +42,62 @@
     if (!EMAIL_RE.test(email)) throw new Error('Please enter a valid email address.');
     if (String(password || '').length < 6) throw new Error('Password must be at least 6 characters.');
     if (password !== confirm) throw new Error('Passwords do not match.');
-    if (findByEmail(email)) throw new Error('An account with this email already exists.');
 
-    const salt = makeSalt();
-    const user = S.Store.insert('users', {
-      name, email, role: 'user', status: 'active', bio: '', affiliation: String(affiliation || '').trim(),
-      salt, passwordHash: await hash(password, salt)
+    const { data, error } = await db().auth.signUp({
+      email, password,
+      options: { data: { name, affiliation: String(affiliation || '').trim() } }
     });
-    startSession(user);
-    return user;
+    if (error) {
+      throw new Error(/already/i.test(error.message) ? 'An account with this email already exists.' : error.message);
+    }
+    if (!data.session) {
+      throw new Error('Account created. Please confirm your email address, then log in.');
+    }
+    return afterSignIn(data.user);
   }
 
   async function login(email, password) {
-    const user = findByEmail(email);
-    if (!user || !(await verify(String(password || ''), user))) {
-      throw new Error('Incorrect email or password.');
+    const { data, error } = await db().auth.signInWithPassword({
+      email: String(email || '').trim().toLowerCase(),
+      password: String(password || '')
+    });
+    if (error) {
+      throw new Error(/confirm/i.test(error.message) ? 'Please confirm your email address before logging in.' : 'Incorrect email or password.');
     }
-    if (user.status === 'suspended') {
-      throw new Error('This account is suspended. Please contact an administrator.');
-    }
-    startSession(user);
-    return user;
+    return afterSignIn(data.user);
   }
 
-  function startSession(user) {
-    S.Store.write(S.Store.KEYS.session, { userId: user.id, loginAt: new Date().toISOString() });
-    S.Store.update('users', user.id, { lastLoginAt: new Date().toISOString() });
-    S.Store.recordLogin(user.id);
+  function logout() {
+    sessionUserId = null;
+    S.Store.clearPrivate();
+    db().auth.signOut().catch(e => console.warn('LAYAG: sign-out failed', e));
   }
-
-  function logout() { S.Store.remove(S.Store.KEYS.session); }
 
   /** Returns the logged-in user, or null. Ends the session if the account
-   *  was deleted or suspended since login. */
+   *  was deleted or suspended. */
   function current() {
-    const sess = S.Store.read(S.Store.KEYS.session, null);
-    if (!sess) return null;
-    const user = S.Store.byId('users', sess.userId);
+    if (!sessionUserId) return null;
+    const user = S.Store.byId('users', sessionUserId);
     if (!user || user.status === 'suspended') { logout(); return null; }
     return user;
   }
 
   async function changePassword(user, currentPw, nextPw) {
-    if (!(await verify(currentPw, user))) throw new Error('Current password is incorrect.');
     if (String(nextPw || '').length < 6) throw new Error('New password must be at least 6 characters.');
-    const salt = makeSalt();
-    S.Store.update('users', user.id, { salt, passwordHash: await hash(nextPw, salt) });
+    const { data } = await db().auth.getUser();
+    const email = (data && data.user && data.user.email) || user.email;
+    const check = await db().auth.signInWithPassword({ email, password: String(currentPw || '') });
+    if (check.error) throw new Error('Current password is incorrect.');
+    const { error } = await db().auth.updateUser({ password: nextPw });
+    if (error) throw new Error(error.message);
+  }
+
+  /** Returns true when the new email took effect immediately, false when
+   *  Supabase is waiting for the user to confirm it by email. */
+  async function changeEmail(email) {
+    const { data, error } = await db().auth.updateUser({ email });
+    if (error) throw new Error(/already/i.test(error.message) ? 'That email is already used by another account.' : error.message);
+    return !!(data && data.user && String(data.user.email).toLowerCase() === email);
   }
 
   /** Strips secrets before a user object is rendered anywhere. */
@@ -107,5 +107,5 @@
     return rest;
   }
 
-  S.Auth = { EMAIL_RE, makeSalt, hash, register, login, logout, current, changePassword, publicUser, findByEmail };
+  S.Auth = { EMAIL_RE, restore, register, login, logout, current, changePassword, changeEmail, publicUser, findByEmail };
 })(window.LAYAG);
