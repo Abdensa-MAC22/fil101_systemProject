@@ -58,7 +58,8 @@
       { name: 'period', label: 'Period / era', placeholder: 'e.g., Traditional, Late 19th century' },
       { name: 'summary', label: 'Summary', type: 'textarea', rows: 2, required: true },
       { name: 'details', label: 'Details', type: 'textarea', rows: 5 },
-      { name: 'source', label: 'Reference / source note', full: true }
+      { name: 'source', label: 'Reference / source note', full: true },
+      { name: 'image', label: 'Image (optional)', type: 'file', help: 'JPG/PNG up to 5 MB. Large images are resized automatically. Shown only when the topic is opened.' }
     ],
     timeline: [
       { name: 'date', label: 'Date / era', required: true, help: 'Use an approximate era unless the date is verified.' },
@@ -84,7 +85,7 @@
       { name: 'significance', label: 'Cultural significance', type: 'textarea', rows: 2, showIf: 'type:culture' },
       { name: 'period', label: 'Period / era', placeholder: 'Approximate if unverified', showIf: 'type:history' },
       { name: 'details', label: 'Historical account / details', type: 'textarea', rows: 5, required: true, showIf: 'type:history' },
-      { name: 'source', label: 'Reference / source note', type: 'textarea', rows: 2, required: true, help: 'Who or what is the source? e.g., "Told by my grandmother from Tugaya", a book, or a museum.' },
+      { name: 'source', label: 'Reference / source note', type: 'textarea', rows: 2, required: true, help: 'Who or what is the source? e.g., "Told by my grandmother from Sitangkai", a book, or a museum.' },
       { name: 'image', label: 'Image (optional)', type: 'file', help: 'JPG/PNG up to 5 MB. Large images are resized automatically.' }
     ]
   };
@@ -1161,7 +1162,7 @@
         (!st.category || v.category === st.category) &&
         (!st.pos || v.pos === st.pos) &&
         (!st.context || v.context === st.context) &&
-        (!st.letter || norm(v.word).charAt(0) === st.letter));
+        (!st.letter || norm(v.word).charAt(0).toUpperCase() === st.letter));
       items.sort((a, b) => a.word.localeCompare(b.word));
       const perPage = 12;
       const pages = Math.max(1, Math.ceil(items.length / perPage));
@@ -1320,7 +1321,7 @@
     const st = state.kultura;
     const cats = entries(C.culture);
     root.innerHTML = `
-      ${pageHeader('Kultura', 'Cultural Heritage Gallery', 'Attire, food, music and dance, and the arts of the Maranao — each with its description and significance.')}
+      ${pageHeader('Kultura', 'Cultural Heritage Gallery', 'Traditional boats, fishing and maritime livelihood, clothing, food, music and dance, crafts, and settlements of the Sama Dilaut — each with its description and significance.')}
       <div class="chips" role="group" aria-label="Filter by category" id="k-chips">
         <button type="button" class="chip" data-cat="" aria-pressed="${!st.category}">All</button>
         ${cats.map(c => `<button type="button" class="chip" data-cat="${c.value}" aria-pressed="${st.category === c.value}">${esc(c.label)}</button>`).join('')}
@@ -1346,8 +1347,8 @@
       $('#k-count', root).textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
       $('#k-pager', root).innerHTML = pagerHTML(items.length, st.page, perPage);
       list.innerHTML = items.length ? items.slice((st.page - 1) * perPage, st.page * perPage).map(c => `
-        <article class="kultura-card" data-id="${c.id}" tabindex="0" role="button" aria-label="View details for ${esc(c.name)}">
-          <div class="kultura-card__art">${c.image ? `<img src="${esc(c.image)}" alt="${esc(c.name)}" loading="lazy">` : art(c.category, c.name)}</div>
+        <article class="kultura-card ${c.image ? '' : 'kultura-card--text'}" data-id="${c.id}" tabindex="0" role="button" aria-label="View details for ${esc(c.name)}">
+          ${c.image ? `<div class="kultura-card__art"><img src="${esc(c.image)}" alt="${esc(c.name)}" loading="lazy"></div>` : ''}
           <p class="kultura-card__cat">${esc(C.culture[c.category] || c.category)}</p>
           <h3 class="kultura-card__name">${esc(c.name)}</h3>
           ${c.subtype ? `<span class="kultura-card__sub">${esc(c.subtype)}</span>` : ''}
@@ -1376,7 +1377,7 @@
   }
 
   const foodNote = () => `<aside class="note note--warm" role="note"><span class="note__icon" aria-hidden="true">!</span>
-    <p>Recipes, ingredients and even dish names can vary across Maranao families and communities. The descriptions here are general and are not presented as the only “authentic” version.</p></aside>`;
+    <p>Recipes, ingredients and even dish names can vary across Sama Dilaut families and communities. The descriptions here are general and are not presented as the only “authentic” version.</p></aside>`;
 
   function closeCultureOverlay() {
     if (!cultureOverlay) return;
@@ -1393,29 +1394,39 @@
 
   function showCulture(c) {
     if (!c) return;
+    showDetail({
+      kicker: C.culture[c.category] || c.category, name: c.name, image: c.image, label: c.subtype,
+      ariaLabel: `${c.name} — cultural heritage details`, lede: c.description,
+      pairs: [['Origin / history', c.origin], ['Materials / construction', c.materials], ['Ingredients', c.ingredients],
+        ['Uses / occasions', c.uses], ['Significance', c.significance], ['Contributed by', c.contributedBy], ['Reference / source', c.source]],
+      extra: c.category === 'food' ? foodNote() : ''
+    });
+  }
+
+  /** Full-screen detail reveal shared by Kultura and Kasaysayan. The image box only renders when an image exists. */
+  function showDetail(d) {
     closeCultureOverlay();
 
     const overlay = document.createElement('div');
     overlay.className = 'vocab-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', `${c.name} — cultural heritage details`);
+    overlay.setAttribute('aria-label', d.ariaLabel || d.name);
     overlay.innerHTML = `
       <button type="button" class="vocab-overlay__close" aria-label="Close details">✕</button>
       <div class="vocab-overlay__scroll">
         <div class="vocab-overlay__content">
-          <div class="vocab-hero culture-hero">
-            <p class="vocab-kicker">${esc(C.culture[c.category] || c.category)}</p>
-            <div class="culture-hero__media">${c.image ? `<img src="${esc(c.image)}" alt="${esc(c.name)}">` : art(c.category, c.name)}</div>
-            <h2 class="culture-hero__name">${esc(c.name)}</h2>
-            ${c.subtype ? `<div class="vocab-labels"><span class="vocab-label">${esc(c.subtype)}</span></div>` : ''}
+          <div class="vocab-hero culture-hero ${d.image ? '' : 'culture-hero--text'}">
+            <p class="vocab-kicker">${esc(d.kicker)}</p>
+            ${d.image ? `<div class="culture-hero__media"><img src="${esc(d.image)}" alt="${esc(d.name)}"></div>` : ''}
+            <h2 class="culture-hero__name">${esc(d.name)}</h2>
+            ${d.label ? `<div class="vocab-labels"><span class="vocab-label">${esc(d.label)}</span></div>` : ''}
             <p class="vocab-scroll-hint">Scroll for details ↓</p>
           </div>
           <div class="vocab-details culture-details">
-            <div class="culture-lede">${esc(c.description)}</div>
-            ${dl([['Origin / history', c.origin], ['Materials / construction', c.materials], ['Ingredients', c.ingredients],
-              ['Uses / occasions', c.uses], ['Significance', c.significance], ['Contributed by', c.contributedBy], ['Reference / source', c.source]])}
-            ${c.category === 'food' ? foodNote() : ''}
+            <div class="culture-lede">${esc(d.lede)}</div>
+            ${dl(d.pairs || [])}
+            ${d.extra || ''}
           </div>
         </div>
       </div>`;
@@ -1431,11 +1442,13 @@
     const nameEl = $('.culture-hero__name', overlay);
     const detailsEl = $('.culture-details', overlay);
     const updateReveal = () => {
-      if (!scroller || !media || !detailsEl) return;
+      if (!scroller || !detailsEl) return;
       const span = (hero && hero.offsetHeight ? hero.offsetHeight : window.innerHeight) * 0.85;
       const p = Math.max(0, Math.min(1, scroller.scrollTop / span));
-      media.style.transform = `translate3d(0, ${(-p * 34).toFixed(2)}px, 0) scale(${(1 - p * 0.42).toFixed(4)})`;
-      media.style.opacity = String(1 - p * 0.35);
+      if (media) {
+        media.style.transform = `translate3d(0, ${(-p * 34).toFixed(2)}px, 0) scale(${(1 - p * 0.42).toFixed(4)})`;
+        media.style.opacity = String(1 - p * 0.35);
+      }
       if (nameEl) {
         if (nameEl.style.transition !== 'opacity .25s ease') nameEl.style.transition = 'opacity .25s ease';
         nameEl.style.transform = `translate3d(0, ${(-p * 24).toFixed(2)}px, 0) scale(${(1 - p * 0.22).toFixed(4)})`;
@@ -1461,7 +1474,7 @@
     const st = state.kasaysayan;
     const sections = entries(C.history);
     root.innerHTML = `
-      ${pageHeader('Kasaysayan', 'History', 'Origins, personalities, oral literature and traditional governance of the Maranao, with a historical timeline.')}
+      ${pageHeader('Kasaysayan', 'History', 'Origins, maritime lifestyle, community leadership, oral literature, and the changes and challenges faced by the Sama Dilaut, with a historical timeline.')}
       <div class="chips" role="group" aria-label="Filter by section" id="h-chips">
         <button type="button" class="chip" data-sec="" aria-pressed="${!st.section}">All topics</button>
         ${sections.map(s => `<button type="button" class="chip" data-sec="${s.value}" aria-pressed="${st.section === s.value}">${esc(s.label)}</button>`).join('')}
@@ -1494,23 +1507,11 @@
           <h3 class="history-group__title">${esc(g.s.label)}</h3>
           <div class="history-cards__row">
             ${g.items.map(h => `
-              <article class="history-card" tabindex="0" role="button" aria-label="View details for ${esc(h.title)}">
-                <div class="history-card__inner">
-                  <div class="history-card__face history-card__front">
-                    <p class="history-card__cat">${esc(g.s.label)}</p>
-                    <h4 class="history-card__title">${esc(h.title)}</h4>
-                    ${h.period ? `<span class="history-card__period">${esc(h.period)}</span>` : ''}
-                    <p class="history-card__summary">${esc(h.summary)}</p>
-                    <span class="history-card__hint">Click to reveal details</span>
-                  </div>
-                  <div class="history-card__face history-card__back">
-                    <p class="history-card__cat">${esc(g.s.label)}</p>
-                    <h4 class="history-card__title">${esc(h.title)}</h4>
-                    <p class="history-card__details">${esc(h.details || h.summary)}</p>
-                    ${dl([['Contributed by', h.contributedBy], ['Reference / source', h.source]])}
-                    <span class="history-card__hint">Click to flip back</span>
-                  </div>
-                </div>
+              <article class="history-card" data-id="${h.id}" tabindex="0" role="button" aria-label="View details for ${esc(h.title)}">
+                <h4 class="history-card__title">${esc(h.title)}</h4>
+                ${h.period ? `<span class="history-card__period">${esc(h.period)}</span>` : ''}
+                <p class="history-card__summary">${esc(h.summary)}</p>
+                <span class="history-card__hint">Click to view details</span>
               </article>`).join('')}
           </div>
         </div>`).join('')
@@ -1568,16 +1569,22 @@
       };
       window.addEventListener('resize', onTimelineResize, { passive: true });
     }
-    const toggleFlip = e => {
+    const openHistory = e => {
       const card = e.target.closest('.history-card');
-      if (card) card.classList.toggle('is-flipped');
+      const h = card && Store.byId('history', card.dataset.id);
+      if (!h) return;
+      showDetail({
+        kicker: C.history[h.section] || h.section, name: h.title, image: h.image, label: h.period,
+        ariaLabel: `${h.title} — history details`, lede: h.details || h.summary,
+        pairs: [['Summary', h.details ? h.summary : ''], ['Contributed by', h.contributedBy], ['Reference / source', h.source]]
+      });
     };
     const list = $('#h-list', root);
-    list.addEventListener('click', toggleFlip);
+    list.addEventListener('click', openHistory);
     list.addEventListener('keydown', e => {
       if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.history-card')) {
         e.preventDefault();
-        toggleFlip(e);
+        openHistory(e);
       }
     });
     draw();
@@ -2081,7 +2088,7 @@
         significance: p.significance || 'To be documented.', image: c.image || '' }, common));
     }
     return Store.insert('history', Object.assign({ section: c.category, title: c.title, period: p.period || '',
-      summary: truncate(p.details || '', 220), details: p.details || '' }, common));
+      summary: truncate(p.details || '', 220), details: p.details || '', image: c.image || '' }, common));
   }
 
   function viewAdminContributions(root, admin) {

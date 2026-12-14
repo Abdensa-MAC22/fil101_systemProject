@@ -307,10 +307,12 @@
 
   /* ---------- Placeholder art (minimalist Sama Dilaut geometric motif) ---------- */
   const ART_PALETTE = {
-    attire: ['#422B20', '#C5A46D'], food: ['#523629', '#E7D9C5'], music: ['#302017', '#C5A46D'],
-    arts: ['#422B20', '#E7D9C5'], history: ['#302017', '#C5A46D'], vocab: ['#422B20', '#C5A46D'], default: ['#302017', '#C5A46D']
+    boats: ['#302017', '#E7D9C5'], fishing: ['#523629', '#C5A46D'], attire: ['#422B20', '#C5A46D'], food: ['#523629', '#E7D9C5'],
+    music: ['#302017', '#C5A46D'], arts: ['#422B20', '#E7D9C5'], settlements: ['#302017', '#E7D9C5'],
+    history: ['#302017', '#C5A46D'], vocab: ['#422B20', '#C5A46D'], default: ['#302017', '#C5A46D']
   };
-  const ART_ICON = { attire: 'gallery', food: 'plus', music: 'clock', arts: 'gallery', history: 'clock', vocab: 'book' };
+  const ART_ICON = { boats: 'gallery', fishing: 'gallery', attire: 'gallery', food: 'plus', music: 'clock', arts: 'gallery',
+    settlements: 'home', history: 'clock', vocab: 'book' };
 
   function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 
